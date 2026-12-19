@@ -1,4 +1,9 @@
 import type { ModelCategory, ModelInfo } from "@pollinations/sdk";
+import {
+    modelCategoryLabel,
+    modelId,
+    useModelOptions,
+} from "../../hooks/use-model-options.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { ChevronIcon } from "../../primitives/ChevronIcon.tsx";
 import { Dropdown } from "../../primitives/Dropdown.tsx";
@@ -16,24 +21,9 @@ type ModelSelectorProps = {
     onChange: (modelId: string) => void;
 };
 
-const CATEGORY_LABELS: Record<ModelSelectorCategory, string> = {
-    image: "Image",
-    video: "Video",
-    text: "Text",
-    decision: "Decision",
-    audio: "Audio",
-    "3d": "3D",
-    embedding: "Embeddings",
-    realtime: "Realtime",
-};
-
 /** Human-readable label for a model category, e.g. "embedding" -> "Embeddings". */
 export function categoryLabel(category: ModelSelectorCategory): string {
-    return CATEGORY_LABELS[category];
-}
-
-function modelId(model: ModelInfo): string {
-    return model.id ?? model.name;
+    return modelCategoryLabel(category);
 }
 
 export function ModelSelector({
@@ -43,16 +33,12 @@ export function ModelSelector({
     isLoading = false,
     onChange,
 }: ModelSelectorProps) {
-    const filteredModels = models
-        .filter((model) => model.category === category)
-        .sort((a, b) => modelId(a).localeCompare(modelId(b)));
-    const currentModel = models.find((model) => modelId(model) === value);
-    const modelLabel = currentModel
-        ? (currentModel.title ?? currentModel.name)
-        : "Select";
-    const accessibleLabel = currentModel
-        ? `${CATEGORY_LABELS[category]} model: ${modelLabel}`
-        : `Select ${CATEGORY_LABELS[category].toLowerCase()} model`;
+    const {
+        options: filteredModels,
+        current: currentModel,
+        label: modelLabel,
+        accessibleLabel,
+    } = useModelOptions({ models, category, value });
 
     return (
         <Dropdown
