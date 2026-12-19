@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { acquireDocumentFileDropGuard } from "../lib/document-file-drop-guard.ts";
+import { useCallback, useRef, useState } from "react";
+import { useDocumentFileDropGuard } from "../hooks/use-document-file-drop-guard.ts";
+import { useFileField } from "../hooks/use-file-field.ts";
 import {
     mediaActionTileClass,
     mediaTileTint,
     type TileModality,
 } from "../lib/media-action-tile.ts";
-import { partitionFiles, type RejectedFile } from "../lib/partition-files.ts";
+import type { RejectedFile } from "../lib/partition-files.ts";
 import { MediaFileIcon } from "../primitives/icons/index.tsx";
 import { Text } from "../primitives/Typography.tsx";
 import { AudioRecorder } from "./AudioRecorder.tsx";
@@ -47,6 +48,7 @@ export function AudioInput({
     const picker = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    useDocumentFileDropGuard();
     const changeBusy = useCallback(
         (active: boolean) => {
             setBusy(active);
@@ -54,18 +56,11 @@ export function AudioInput({
         },
         [onBusyChange],
     );
-    useEffect(() => acquireDocumentFileDropGuard(document), []);
-    const canAdd = value.length < maxFiles;
-    function add(files: File[]) {
-        if (disabled || !files.length) return;
-        const { accepted, rejected } = partitionFiles(files, value, {
-            accept,
-            maxFiles,
-            maxSizeBytes,
-        });
-        if (accepted.length) onChange([...value, ...accepted]);
-        setError("");
-        if (rejected.length) {
+    const { canAdd, addFiles, inputProps, dropProps } = useFileField({
+        value,
+        onChange,
+        onProcessed: () => setError(""),
+        onReject: (rejected) => {
             if (onReject) onReject(rejected);
             else
                 setError(
@@ -75,8 +70,14 @@ export function AudioInput({
                         type: "Choose a supported file type.",
                     }[rejected[0].reason],
                 );
-        }
-    }
+        },
+        accept,
+        maxFiles,
+        maxSizeBytes,
+        disabled,
+        dropDisabled: busy,
+        canAdd: value.length < maxFiles,
+    });
     return (
         <fieldset
             aria-label="Audio clips"
@@ -85,11 +86,7 @@ export function AudioInput({
                     ? "polli:contents"
                     : "polli:m-0 polli:w-full polli:min-w-0 polli:border-0 polli:p-0"
             }
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-                e.preventDefault();
-                if (!busy) add(Array.from(e.dataTransfer.files));
-            }}
+            {...dropProps}
         >
             <div
                 className={
@@ -121,10 +118,7 @@ export function AudioInput({
                             multiple={maxFiles > 1}
                             disabled={busy || disabled}
                             aria-label={inputLabel}
-                            onChange={(e) => {
-                                add(Array.from(e.currentTarget.files ?? []));
-                                e.currentTarget.value = "";
-                            }}
+                            {...inputProps}
                         />
                         {!busy && (
                             <button
@@ -143,7 +137,7 @@ export function AudioInput({
                             disabled={disabled}
                             maxBytes={maxSizeBytes}
                             onBusyChange={changeBusy}
-                            onRecord={(file) => add([file])}
+                            onRecord={(file) => addFiles([file])}
                         />
                     </>
                 )}
