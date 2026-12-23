@@ -115,11 +115,21 @@ Publishing requires a key attached to a user account.
   "url": "https://media.pollinations.ai/{id}",
   "contentType": "image/jpeg",
   "size": 123456,
+  "expiresAt": "2027-01-22T12:00:00.000Z",
   "tags": ["sunset", "landscape"]
 }
 ```
 
 `tags` is present only when the upload was tagged.
+
+`expiresAt` is the ISO-8601 time when the link stops working: 30 days after
+upload or the latest refresh. It has the same name and shape as `expiresAt` in
+`GET /media/mine` and `POST /media/{id}/extend`, and the same field a tool
+returns (ffmpeg MCP, visuals MCP, and `assets publish` in the computer MCP). To
+keep a link longer, renew it with `POST /media/{id}/extend` from the
+[dashboard's Media page](https://enter.pollinations.ai) when 15 days or less
+remain; a read of a file at least 15 days old also restarts the 30-day
+lifecycle.
 
 **Errors:**
 - `400` - No file provided, empty file, invalid JSON/base64, or invalid tags
