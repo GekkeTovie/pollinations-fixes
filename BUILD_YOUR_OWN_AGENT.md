@@ -79,6 +79,34 @@ export default async function ({ model, respond, mcp }) {
 
 The callback also receives `request`, `pollinations(path, init)`, `mcp.listTools(server)`, and `mcp(server, tool, arguments)` for direct request and tool handling. It must return a `Response`; ordinary Worker APIs, including timers and streams, remain available. Platform model and MCP helpers use the caller's permissions without exposing a reusable API key. Charges for these calls come from the caller's balance. `request` carries only the `Content-Type` header, so never ask callers to paste tokens into messages. `respond` does not emit the Vercel UI protocol or introduce a separate endpoint.
 
+### Types and local runner
+
+Install `@pollinations/sdk` and the AI SDK the runtime bundles (`ai`), then type `agent.ts` against the callback contract:
+
+```ts
+import type { AgentContext } from "@pollinations/sdk/agent";
+import { stepCountIs } from "ai";
+
+export default async function agent({ model, respond, mcp }: AgentContext) {
+    return respond({
+        model: model("openai/gpt-5.4-nano"),
+        instructions: "Answer briefly, using tools when needed.",
+        tools: await mcp.tools("pollinations"),
+        stopWhen: stepCountIs(5),
+    });
+}
+```
+
+`AgentContext` covers `request`, `model`, `respond`, `mcp`, `mcp.tools`, `mcp.listTools` and `pollinations`; `AGENT_LIMITS` exports the production numbers (sixteen `mcp.tools` calls, eight steps by default, sixty-four outgoing requests). Import types only from `@pollinations/sdk/agent`: the deploy bundler resolves runtime imports for `ai` and `@ai-sdk/openai-compatible` only.
+
+Test the same file locally against the real API with your own key before you deploy:
+
+```bash
+npx @pollinations/cli agents run ./agent.ts "What is the Pollinations model catalog?"
+```
+
+The runner strips TypeScript, resolves imports from `ai` and `@ai-sdk/openai-compatible` only (the agent stays one self-contained file), sends requests to the Pollinations origin with your key, and enforces the same limits as production. `--stream` asks for an SSE reply, and `polli --json agents run ...` prints the response object and counters.
+
 Example `code-agent.json`:
 
 ```json

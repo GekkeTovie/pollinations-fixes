@@ -143,6 +143,7 @@ polli agents create --config agent.json --name my-agent --title "My Agent"
 polli agents create --config code-agent.json
 polli agents update <id> --config agent.json
 polli agents delete <id>
+polli agents run ./agent.ts "prompt"   # run a code agent locally with your key and the production limits
 ```
 
 `agent.json` contains the complete configuration:

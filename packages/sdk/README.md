@@ -718,6 +718,24 @@ When normalized timings are absent or null, `words` is empty; the audio is still
 Other options are `model`, `seed` and `signal`. Use models that advertise
 `/v1/audio/speech/with-timestamps` in `client.models('audio')`.
 
+## Code agents
+
+Types for Pollinations code agents ship as `@pollinations/sdk/agent`. Install the AI SDK version the runtime bundles (`ai@7.0.66`) and type your `agent.ts` callback:
+
+```ts
+import type { AgentContext } from "@pollinations/sdk/agent";
+
+export default async function agent({ model, respond, mcp }: AgentContext) {
+    return respond({
+        model: model("openai/gpt-5.4-nano"),
+        instructions: "Answer briefly, using tools when needed.",
+        tools: await mcp.tools("pollinations"),
+    });
+}
+```
+
+`AgentContext` includes `request`, `model`, `respond`, `mcp`, `mcp.tools`, `mcp.listTools` and `pollinations`. `AGENT_LIMITS` exports the production limits (`mcpToolCalls: 16`, `defaultSteps: 8`, `outgoingRequests: 64`). Import types only from this subpath in `agent.ts`: the deploy bundler resolves runtime imports for `ai` and `@ai-sdk/openai-compatible` only. Run the file locally with `npx @pollinations/cli agents run ./agent.ts "prompt"`. See [Build your own agent](https://github.com/pollinations/pollinations/blob/main/BUILD_YOUR_OWN_AGENT.md#types-and-local-runner).
+
 ## Realtime Voice
 
 Talk to `openai/gpt-realtime-2.1` over the OpenAI Realtime WebSocket. The
