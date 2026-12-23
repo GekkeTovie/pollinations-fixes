@@ -5,6 +5,7 @@ import { Command } from "commander";
 import { acpCommand } from "./commands/acp.js";
 import { agentsCommand } from "./commands/agents.js";
 import { authCommand, whoamiCommand } from "./commands/auth.js";
+import { completeCommand, completionCommand } from "./commands/completion.js";
 import { docsCommand } from "./commands/docs.js";
 import { earningsCommand } from "./commands/earnings.js";
 import { createGenCommand } from "./commands/gen/index.js";
@@ -58,7 +59,11 @@ program
         }
     })
     .hook("postAction", (_command, action) => {
-        if (action.name() !== "update") return notifyUpdate(pkg);
+        // Update checks must not delay or pollute completion output.
+        const name = action.name();
+        if (name === "update" || name === "__complete" || name === "completion")
+            return;
+        return notifyUpdate(pkg);
     });
 
 // Auth & account
@@ -91,6 +96,8 @@ program.addCommand(uploadCommand);
 program.addCommand(modelsCommand);
 program.addCommand(mcpCommand);
 program.addCommand(docsCommand);
+program.addCommand(completionCommand(program));
+program.addCommand(completeCommand(program));
 
 // Self-update
 program.addCommand(updateCommand);

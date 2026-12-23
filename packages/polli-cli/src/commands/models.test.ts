@@ -114,3 +114,108 @@ it("labels video model health rows as video, not their image event type", async 
         /example-video-model\s+video\s+10/,
     );
 });
+
+it("--quest-credit keeps only models quest credit can pay for and composes with --type and --json", async () => {
+    const freeImage = { name: "zimage", category: "image" };
+    const paidImage = {
+        name: "paid-image",
+        category: "image",
+        paid_only: true,
+    };
+    const freeText = { name: "openai/gpt-5.4-nano", category: "text" };
+    const fetch = vi.fn(async (_url: string) =>
+        Response.json([freeImage, paidImage, freeText]),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const write = vi
+        .spyOn(process.stdout, "write")
+        .mockImplementation(() => true);
+    setOutputMode("json");
+
+    await modelsCommand.parseAsync(
+        ["image", "--type", "image", "--quest-credit"],
+        { from: "user" },
+    );
+
+    expect(String(fetch.mock.calls[0][0])).toMatch(/\/models\?query=image$/);
+    expect(JSON.parse(String(write.mock.calls[0][0]))).toEqual([freeImage]);
+
+    write.mockClear();
+    await modelsCommand.parseAsync(["--quest-credit"], { from: "user" });
+    expect(String(fetch.mock.calls[1][0])).toMatch(/\/models\?$/);
+    expect(JSON.parse(String(write.mock.calls[0][0]))).toEqual([
+        freeImage,
+        freeText,
+    ]);
+});
+
+it("--quest-credit keeps only quest models when combined with --voices", async () => {
+    const fetch = vi.fn(async (_url: string) =>
+        Response.json([
+            { name: "tts-free", category: "audio", voices: ["alloy"] },
+            {
+                name: "tts-paid",
+                category: "audio",
+                voices: ["alloy"],
+                paid_only: true,
+            },
+        ]),
+    );
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    setOutputMode("json");
+
+    await modelsCommand.parseAsync(
+        ["--type", "audio", "--voices", "--quest-credit"],
+        { from: "user" },
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(String(fetch.mock.calls[0][0])).toMatch(/\/models\?$/);
+});
+
+it("--quest-credit narrows --stats to models quest credit can pay for", async () => {
+    const rows = [
+        {
+            model: "free-image",
+            event_type: "generate.image",
+            total_requests: 10,
+            is_rollup: true,
+        },
+        {
+            model: "paid-image",
+            event_type: "generate.image",
+            total_requests: 10,
+            is_rollup: true,
+        },
+    ];
+    const fetch = vi.fn(async (url: string) =>
+        String(url).includes("/models/status")
+            ? Response.json({ data: rows })
+            : Response.json([
+                  { name: "free-image", category: "image" },
+                  {
+                      name: "paid-image",
+                      category: "image",
+                      paid_only: true,
+                  },
+              ]),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const write = vi
+        .spyOn(process.stdout, "write")
+        .mockImplementation(() => true);
+    setOutputMode("json");
+
+    await modelsCommand.parseAsync(["--stats", "--quest-credit"], {
+        from: "user",
+    });
+
+    expect(fetch.mock.calls.map(([url]) => String(url))).toContainEqual(
+        expect.stringMatching(/\/models\?reliability=all$/),
+    );
+    expect(JSON.parse(String(write.mock.calls[0][0]))).toEqual([rows[0]]);
+});
+
+it("--help documents --quest-credit", () => {
+    expect(modelsCommand.helpInformation()).toContain("--quest-credit");
+});
