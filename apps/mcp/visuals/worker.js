@@ -282,7 +282,13 @@ async function render(env, deps, reportUsage, tool, scripts, draw, input) {
                 name: tool,
                 mimeType: "image/png",
             },
-            { type: "text", text: JSON.stringify({ url: image.url }) },
+            {
+                type: "text",
+                text: JSON.stringify({
+                    url: image.url,
+                    expiresAt: image.expiresAt,
+                }),
+            },
         ],
     };
 }
@@ -294,7 +300,7 @@ function buildServer(env, deps, reportUsage) {
         { name: "pollinations-visuals-mcp", version: "0.1.0" },
         {
             instructions:
-                "Render charts, diagrams and tables as PNG images hosted on media.pollinations.ai, and show the returned link to the user. Use these tools instead of Markdown tables or Mermaid code blocks when the reply goes somewhere that does not render them, such as Discord. Data must be inline: the renderer has no network access.",
+                "Render charts, diagrams and tables as PNG images hosted on media.pollinations.ai, and show the returned link and its expiresAt time to the user. Use these tools instead of Markdown tables or Mermaid code blocks when the reply goes somewhere that does not render them, such as Discord. Data must be inline: the renderer has no network access.",
             capabilities: { tools: {} },
         },
     );
