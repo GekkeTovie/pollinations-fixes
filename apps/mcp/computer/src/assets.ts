@@ -6,14 +6,23 @@ export type MediaService = {
     upload(
         body: ReadableStream<Uint8Array>,
         input: { contentType: string; fileName?: string; size: number },
-    ): Promise<{ id: string; url: string; contentType: string; size: number }>;
+    ): Promise<{
+        id: string;
+        url: string;
+        contentType: string;
+        size: number;
+        /** ISO-8601 time when the published link stops working. */
+        expiresAt: string;
+    }>;
     get(id: string): Promise<Response | null>;
 };
 
 // Backs the in-shell `assets publish <path>` command with the Pollinations
 // media service: the file is copied to media storage and its public URL is
-// printed. The command's expiry argument is ignored; media keeps files for
-// 30 days and refreshes that on every read.
+// printed, then its `expiresAt` time on a second line. The command's expiry
+// argument is ignored; media keeps files for 30 days and a read of a file at
+// least 15 days old restarts them. To keep a link longer, renew it with
+// POST /media/{id}/extend (Media page in the dashboard) in the final 15 days.
 export function createMediaAssets(
     workspace: WorkspaceLike,
     media: MediaService,
@@ -27,7 +36,9 @@ export function createMediaAssets(
                 fileName: path.slice(path.lastIndexOf("/") + 1),
                 size,
             });
-            return upload.url;
+            // The shell command prints only this string, so the expiry rides
+            // on a second line: `<url>\nexpiresAt: <ISO-8601 time>`.
+            return `${upload.url}\nexpiresAt: ${upload.expiresAt}`;
         },
     };
 }

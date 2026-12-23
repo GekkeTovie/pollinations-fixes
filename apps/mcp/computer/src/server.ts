@@ -20,7 +20,7 @@ Write a file by passing its content in \`stdin\` and running \`cat > path\`; std
 
 The bundled jq has no --arg, --argjson or --rawfile: read shell variables with \`env.NAME\` instead. In jq, write a literal parenthesis in a regex as \`[(]\`, not \`\\\\(\`, and bind function arguments with \`def f(a): a as $a | ...\`, because \`def f($a)\` binds them wrongly.
 
-Send files out with \`assets publish <path>\`, which copies one file to media storage and prints an unlisted URL kept 30 days (tar a folder first).
+Send files out with \`assets publish <path>\`, which copies one file to media storage and prints two lines: an unlisted URL, then \`expiresAt: <ISO-8601 time>\`. The link stops working at that time, 30 days after upload; renew it with POST /media/{id}/extend from the account's media library while 15 days or less remain. Pipe through \`head -n 1\` to capture only the URL (tar a folder first).
 
 Output is stdout and stderr, truncated at 64 KB; a non-zero exit is an error.`;
 
