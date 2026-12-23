@@ -1,0 +1,47 @@
+name: quest-complete-files
+on:
+  workflow_dispatch:
+    inputs:
+      quest:
+        description: quest number
+        required: true
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Copy files from patchset
+        env:
+          QUEST: ${{ inputs.quest }}
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/GekkeTovie/Pollinations/freebuff/a8d5c0ee74306d73dba6cb64/code-quests/$QUEST/files"
+          case "$QUEST" in
+            23900) files=("packages/polli-cli/package-lock.json") ;;
+            23902) files=("BUILD_YOUR_OWN_AGENT.md" "package-lock.json" "packages/polli-cli/README.md" "packages/polli-cli/SKILL.md" "packages/polli-cli/package-lock.json" "packages/sdk/CHANGELOG.md" "packages/sdk/README.md") ;;
+            23901) files=("gen.pollinations.ai/test/mcp-proxy.test.ts" "shared/registry/mcp-tool-catalog.json") ;;
+            23903) files=("apps/mcp/computer/src/index.test.ts" "apps/mcp/ffmpeg/worker.test.js" "media.pollinations.ai/src/index.ts" "media.pollinations.ai/src/media-upload.ts" "media.pollinations.ai/test/integration.test.ts") ;;
+            19174) files=("apps/mcp/pricing/package-lock.json" "apps/mcp/pricing/worker.test.js" "gen.pollinations.ai/test/mcp-proxy.test.ts" "gen.pollinations.ai/wrangler.toml") ;;
+            *) echo "unknown quest"; exit 1 ;;
+          esac
+          for p in "${files[@]}"; do
+            mkdir -p "$(dirname "$p")"
+            curl -fsSL "$base/$p" -o "$p"
+          done
+      - name: Commit and push
+        env:
+          QUEST: ${{ inputs.quest }}
+        run: |
+          set -euo pipefail
+          git config user.name GekkeTovie
+          git config user.email GekkeTovie@users.noreply.github.com
+          if git ls-files --error-unmatch .github/workflows/quest-complete-files.yml >/dev/null 2>&1; then git rm -q .github/workflows/quest-complete-files.yml; fi
+          if git ls-files --error-unmatch BRANCH-NOTES.md >/dev/null 2>&1; then git rm -q BRANCH-NOTES.md; fi
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 1; fi
+          git commit -m "add remaining patchset files for quest #$QUEST"
+          git push
