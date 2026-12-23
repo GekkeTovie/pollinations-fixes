@@ -94,13 +94,33 @@ polli models                 # all models
 polli models --type image    # filter (text, decision, image, audio, video, 3d, embedding, realtime)
 polli models flux --source community   # search; --reliability all adds unhealthy community models
 polli models --type audio --voices     # voices per model
+polli models --quest-credit  # only models quest credit can pay for (not paid-only)
+polli models --type image --quest-credit --json   # composes with --type, --json, --stats
 polli models --stats         # health + perf (last 60m)
+polli completion bash|zsh|fish   # print a tab-completion script
 polli docs                   # full API reference in the terminal
 polli docs /image            # one endpoint
 polli docs --open            # open in browser
 polli quests                 # your quests with claim state (requires login)
 polli quests --claimed       # already-completed and earned quest status
 ```
+
+### Tab completion
+
+`polli completion bash|zsh|fish` prints a small script. Commands, options, fixed option values (`--type`, `--source`, the `gen` modalities) and live model names for `--model` (matching the `gen` subcommand) are completed. The script asks `polli __complete` on every Tab, so it follows the live command tree and model catalog after you upgrade `polli`; you install it once.
+
+```bash
+# bash
+echo 'source <(polli completion bash)' >> ~/.bashrc && source ~/.bashrc
+# zsh
+echo 'source <(polli completion zsh)' >> ~/.zshrc && source ~/.zshrc
+# or as an autoloaded function on your fpath
+polli completion zsh > "${fpath[1]}/_polli"
+# fish
+polli completion fish > ~/.config/fish/completions/polli.fish
+```
+
+`polli completion --help` shows the same install lines.
 
 ## Account
 
@@ -255,7 +275,7 @@ polli sandbox pause <id>
 polli sandbox kill <id>
 ```
 
-The `pollinations` templates, on E2B or Azure, come logged in with the coding harnesses installed; the first interactive `ssh` connects them. See [Sandboxes](https://gen.pollinations.ai/docs#tag/sandboxes) for cost, limits, and using E2B's own CLI and SDKs.
+The `pollinations` templates, on E2B or Azure, come logged in with the coding harnesses installed; the first interactive `ssh` connects them. See [Sandboxes](https://gen.pollinations.ai/docs#tag=sandboxes) for cost, limits, and using E2B's own CLI and SDKs.
 
 ## Links
 
