@@ -1,5 +1,6 @@
 name: quest-complete-files
 on:
+  push:
   workflow_dispatch:
 permissions:
   contents: write
