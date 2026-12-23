@@ -12,4 +12,14 @@ Branch `quest/23901-mcp-catalog-tools` on `GekkeTovie/pollinations-fixes`. Base:
 - Tests on the local branch: shared 858 passed; gen catalog 3, proxy 92; composio 18; typecheck clean;
   biome clean; `generate.mjs --check` exit 0.
 
+## Files NOT on this branch (too large to commit through the GitHub API used here)
+
+- `gen.pollinations.ai/test/mcp-proxy.test.ts` (61 KB): the existing catalog test is wrapped to strip
+  `tools` before deep-equal and to check `tools` and `Cache-Control` per server. Without it the old test
+  fails on the new `tools` field.
+- `shared/registry/mcp-tool-catalog.json` (263 KB): the generated snapshot. Generate it on the branch
+  with `node scripts/mcp-tools/generate.mjs` (or `npm run mcp-tools:generate`).
+
+Both are in `code-quests/23901/files/` and `code-quests/23901/patch.diff` in the workspace repo.
+
 Prepared by GekkeTovie.
