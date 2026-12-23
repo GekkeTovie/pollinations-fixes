@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    COMPOSIO_ROUTER_TOOLS,
     MCP_USAGE_HEADERS,
     MCP_USER_ID_HEADER,
 } from "../../../shared/registry/mcp.ts";
+import { CONNECTORS_ROUTER_TOOLS } from "./router-tools.js";
 import { createWorker } from "./worker.js";
 
 function createHarness(toolStatus = 200) {
@@ -390,4 +392,19 @@ test("forwards each message as sent", async () => {
         ({ url }) => url.host === "app.composio.test",
     );
     assert.equal(forwarded.body, response);
+});
+
+test("publishes a catalog definition for every proxied router tool", () => {
+    assert.deepEqual(
+        new Set(CONNECTORS_ROUTER_TOOLS.map(({ name }) => name)),
+        COMPOSIO_ROUTER_TOOLS,
+    );
+    for (const tool of CONNECTORS_ROUTER_TOOLS) {
+        assert.ok(tool.description.trim().length > 0, tool.name);
+        assert.equal(tool.inputSchema.type, "object", tool.name);
+        assert.ok(
+            Object.keys(tool.inputSchema.properties).length > 0,
+            tool.name,
+        );
+    }
 });
