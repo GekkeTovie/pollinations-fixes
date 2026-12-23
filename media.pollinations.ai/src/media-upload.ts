@@ -9,6 +9,7 @@ import {
     DEFAULT_R2_TTL_REFRESH_AGE_MS,
     matchR2UploadTime,
     putGenerationResult,
+    R2_LIFECYCLE_TTL_MS,
 } from "@shared/r2-storage.ts";
 import { storedInputId } from "@shared/stored-input.ts";
 import {
@@ -42,6 +43,27 @@ export function mediaUrl(
     origin = "https://media.pollinations.ai",
 ): string {
     return `${origin}/${id}`;
+}
+
+/**
+ * ISO-8601 expiry of a media link: the stored object's time plus the 30-day R2
+ * lifecycle, the same clock `GET /media/mine` and a refreshing read use, so a
+ * link's expiry does not drift between answers. Pass the R2 object's
+ * `uploaded` time when it is known. A file stays renewable with
+ * POST /media/{id}/extend while 15 days or less remain; a read of a file at
+ * least 15 days old restarts the lifecycle.
+ */
+export function expiresAtFrom(storedAt: Date | string | number): string {
+    const storedMs =
+        storedAt instanceof Date
+            ? storedAt.getTime()
+            : typeof storedAt === "number"
+              ? storedAt
+              : Date.parse(storedAt);
+    if (!Number.isFinite(storedMs)) {
+        throw new Error("Invalid stored-at time for a media link");
+    }
+    return new Date(storedMs + R2_LIFECYCLE_TTL_MS).toISOString();
 }
 
 type MediaStorageEnv = {
@@ -128,6 +150,8 @@ export type UnlistedMediaUploadResult = {
     url: string;
     contentType: string;
     size: number;
+    /** ISO-8601 time when the link stops working: stored time + 30 days. */
+    expiresAt: string;
 };
 
 const FILENAME_EXT_PARAM = /(?:^|;)\s*filename\*\s*=\s*UTF-8''([^;\s]+)/i;
@@ -179,18 +203,29 @@ export async function uploadUnlistedMedia(
     }
     const id = input.id ?? newId;
     const contentType = input.contentType || "application/octet-stream";
-    if (input.id && (await env.MEDIA_BUCKET.head(id))) {
+    // A file stored earlier keeps its own bytes and its own expiry, so a
+    // repeat with the same custom ID reports the link that already exists.
+    const existing = input.id ? await env.MEDIA_BUCKET.head(id) : null;
+    if (existing) {
         return {
             id,
             url: mediaUrl(id, env.MEDIA_ORIGIN),
             contentType,
             size: input.size,
+            expiresAt: expiresAtFrom(
+                existing.uploaded instanceof Date &&
+                    Number.isFinite(existing.uploaded.getTime())
+                    ? existing.uploaded
+                    : (existing.customMetadata?.uploadedAt ??
+                          existing.uploaded),
+            ),
         };
     }
     const upload = new FixedLengthStream(input.size);
     const pipe = body.pipeTo(upload.writable);
+    let stored: R2Object | null = null;
     try {
-        await Promise.all([
+        [stored] = await Promise.all([
             env.MEDIA_BUCKET.put(id, upload.readable, {
                 httpMetadata: {
                     contentType,
@@ -218,6 +253,9 @@ export async function uploadUnlistedMedia(
         url: mediaUrl(id, env.MEDIA_ORIGIN),
         contentType,
         size: input.size,
+        // The R2 object's own time is when the 30-day lifecycle starts; test
+        // buckets that return no object fall back to the stored time.
+        expiresAt: expiresAtFrom(stored?.uploaded ?? storedAt),
     };
 }
 

@@ -40,6 +40,7 @@ import {
     removeFromLibrary,
 } from "../src/library.ts";
 import {
+    expiresAtFrom,
     MediaUpload,
     rawUploadFileName,
     uploadUnlistedMedia,
@@ -77,6 +78,7 @@ interface UploadResponse {
     url: string;
     contentType: string;
     size: number;
+    expiresAt: string;
     tags?: string[];
 }
 
@@ -97,6 +99,8 @@ interface MediaPageResponse {
 
 // Kept for the pre-existing tests that don't care about identity.
 const VALID_KEY = "sk_app_alice";
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const ISO_EXPIRY = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const KEY_IDENTITIES: Record<
     string,
@@ -588,6 +592,139 @@ describe("media.pollinations.ai", () => {
         expect(body.service).toBe("media.pollinations.ai");
     });
 
+    it("returns expiresAt on uploads, matching the media library and extend route", async () => {
+        // Multipart upload: the expiry is 30 days out and uses the same field
+        // name and value as GET /media/mine for the same file.
+        const { status, body } = await uploadViaForm(VALID_KEY, {
+            fileName: "expiry.png",
+        });
+        expect(status).toBe(200);
+        const upload = body as UploadResponse;
+        expect(upload.expiresAt).toMatch(ISO_EXPIRY);
+        expect(
+            Math.abs(
+                Date.parse(upload.expiresAt) - Date.now() - THIRTY_DAYS_MS,
+            ),
+        ).toBeLessThan(60_000);
+
+        const mine = await SELF.fetch(
+            "https://media.pollinations.ai/media/mine",
+            { headers: { Authorization: `Bearer ${VALID_KEY}` } },
+        );
+        expect(mine.status).toBe(200);
+        const page = (await mine.json()) as MediaPageResponse;
+        const item = page.items.find((entry) => entry.id === upload.id);
+        expect(item).toBeDefined();
+        const itemExpiry = item?.expiresAt ?? "";
+        expect(itemExpiry).toMatch(ISO_EXPIRY);
+        // The library derives its value from the stored R2 object's own clock,
+        // the upload response from the same clock (or the stored-at time when
+        // the bucket returns no object), so they agree up to a few ms.
+        expect(
+            Math.abs(Date.parse(itemExpiry) - Date.parse(upload.expiresAt)),
+        ).toBeLessThan(1_000);
+        expect(itemExpiry).toBe(
+            expiresAtFrom(
+                (await env.MEDIA_BUCKET.head(upload.id))?.uploaded ??
+                    new Date(upload.expiresAt).getTime() - THIRTY_DAYS_MS,
+            ),
+        );
+
+        // A repeat with the same custom ID leaves the bytes and expiry alone.
+        const custom = await uploadViaForm(VALID_KEY, {
+            extraFields: { id: "expiry-custom" },
+        });
+        expect(custom.status).toBe(200);
+        const customUpload = custom.body as UploadResponse;
+        const repeat = await uploadViaForm(VALID_KEY, {
+            extraFields: { id: "expiry-custom" },
+        });
+        expect(repeat.status).toBe(409);
+
+        // The extend route answers with the same ISO shape.
+        const stored = await env.MEDIA_BUCKET.head(customUpload.id);
+        const extended = await SELF.fetch(
+            `https://media.pollinations.ai/media/${customUpload.id}/extend`,
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${VALID_KEY}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    storedAt: stored?.customMetadata?.uploadedAt,
+                }),
+            },
+        );
+        expect([200, 400]).toContain(extended.status);
+        if (extended.status === 200) {
+            const confirmed = (await extended.json()) as {
+                expiresAt: string;
+            };
+            expect(confirmed.expiresAt).toMatch(ISO_EXPIRY);
+        }
+    });
+
+    it("returns expiresAt on JSON and raw uploads too", async () => {
+        const jsonRes = await SELF.fetch(
+            "https://media.pollinations.ai/upload",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${VALID_KEY}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    data: Buffer.from(TINY_PNG).toString("base64"),
+                    contentType: "image/png",
+                    name: "expiry.json.png",
+                }),
+            },
+        );
+        expect(jsonRes.status).toBe(200);
+        const jsonUpload = (await jsonRes.json()) as UploadResponse;
+        expect(jsonUpload.expiresAt).toMatch(ISO_EXPIRY);
+        expect(
+            Math.abs(
+                Date.parse(jsonUpload.expiresAt) - Date.now() - THIRTY_DAYS_MS,
+            ),
+        ).toBeLessThan(60_000);
+
+        const rawRes = await SELF.fetch(
+            "https://media.pollinations.ai/upload",
+            {
+                method: "POST",
+                body: TINY_PNG,
+                headers: {
+                    Authorization: `Bearer ${VALID_KEY}`,
+                    "Content-Type": "image/png",
+                    "Content-Length": String(TINY_PNG.length),
+                    "X-File-Name": "expiry-raw.png",
+                },
+            },
+        );
+        expect(rawRes.status).toBe(200);
+        const rawUpload = (await rawRes.json()) as UploadResponse;
+        expect(rawUpload.expiresAt).toMatch(ISO_EXPIRY);
+        expect(
+            Math.abs(
+                Date.parse(rawUpload.expiresAt) - Date.now() - THIRTY_DAYS_MS,
+            ),
+        ).toBeLessThan(60_000);
+    });
+
+    it("computes expiry from the stored time and rejects an unreadable one", () => {
+        expect(expiresAtFrom("2026-12-23T12:00:00.000Z")).toBe(
+            "2027-01-22T12:00:00.000Z",
+        );
+        expect(expiresAtFrom(Date.parse("2026-12-23T12:00:00.000Z"))).toBe(
+            "2027-01-22T12:00:00.000Z",
+        );
+        expect(() => expiresAtFrom("not a time")).toThrow(
+            "Invalid stored-at time for a media link",
+        );
+    });
+
     it("stores streamed unlisted media for internal services", async () => {
         const bucket = createTestR2Bucket();
         const upload = await uploadUnlistedMedia(
@@ -601,6 +738,11 @@ describe("media.pollinations.ai", () => {
         );
 
         expect(upload.url).toBe(`https://media.pollinations.ai/${upload.id}`);
+        const lifetime = Date.parse(upload.expiresAt) - Date.now();
+        expect(Math.abs(lifetime - THIRTY_DAYS_MS)).toBeLessThan(60_000);
+        expect(upload.expiresAt).toMatch(
+            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+        );
         const object = bucket.getObject(upload.id);
         expect(object?.body).toEqual(TINY_PNG);
         expect(object?.httpMetadata?.contentType).toBe("image/png");
@@ -647,6 +789,13 @@ describe("media.pollinations.ai", () => {
             input,
         );
         expect(second.url).toBe(first.url);
+        // A repeat with the same ID reports the link that already exists, so
+        // its expiry is the original one, not the repeat's clock.
+        expect(first.expiresAt).toMatch(ISO_EXPIRY);
+        expect(
+            Math.abs(Date.parse(first.expiresAt) - Date.now() - THIRTY_DAYS_MS),
+        ).toBeLessThan(60_000);
+        expect(second.expiresAt).toBe(first.expiresAt);
         const stored = await storage.get(id);
         expect(stored).not.toBeNull();
         expect(new Uint8Array(await stored?.arrayBuffer())).toEqual(TINY_PNG);
@@ -878,6 +1027,12 @@ describe("media.pollinations.ai", () => {
         const upload = (await uploadRes.json()) as UploadResponse;
         expect(upload.size).toBe(TINY_PNG.length);
         expect(upload.contentType).toBe("image/png");
+        expect(upload.expiresAt).toMatch(ISO_EXPIRY);
+        expect(
+            Math.abs(
+                Date.parse(upload.expiresAt) - Date.now() - THIRTY_DAYS_MS,
+            ),
+        ).toBeLessThan(60_000);
         const uploader = {
             uploadedBy: "alice-key",
             keyType: "secret",

@@ -82,6 +82,7 @@ function createHarness(options = {}) {
                     url: "https://media.pollinations.ai/output",
                     contentType: input.contentType,
                     size: input.size,
+                    expiresAt: "2030-01-31T00:00:00.000Z",
                 };
             },
         },
@@ -360,6 +361,14 @@ test("runs multi-input FFmpeg, uploads the output, and reports trusted usage", a
         "[0:v][1:v]overlay",
     ]);
     assert.deepEqual(calls.upload[0].body, new Uint8Array([4, 5, 6]));
+    assert.equal(
+        JSON.parse(result.content[1].text).expiresAt,
+        "2030-01-31T00:00:00.000Z",
+    );
+    assert.match(
+        JSON.parse(result.content[1].text).expiresAt,
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+    );
     assert.equal(calls.destroy, 1);
 
     const response = calls.responses.at(-1);
