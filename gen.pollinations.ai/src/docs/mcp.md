@@ -191,7 +191,11 @@ clients should not rely on a hardcoded model list.
 
 Generated media is uploaded unlisted to `media.pollinations.ai` and returned as
 an MCP resource link, so binary data does not consume model context. Anyone
-with the link can access it, and it expires after 30 days.
+with the link can access it, and it expires after 30 days. The text part of
+each result includes `expiresAt`, the ISO-8601 time the link stops working, to
+match `POST /upload` and `GET /media/mine`. To keep a link longer, renew it
+with `POST /media/{id}/extend` from the dashboard's Media page while 15 days
+or less remain.
 
 ### Ask Jev MCP
 
@@ -204,7 +208,8 @@ MCP fee.
 ### FFmpeg MCP
 
 `runFfmpeg` accepts public HTTPS media inputs and ordinary FFmpeg arguments. It
-supports multiple inputs and returns the output as a hosted MCP resource link.
+supports multiple inputs and returns the output as a hosted MCP resource link;
+the JSON text part carries the link's `expiresAt` time.
 Pollinations saves sources as `input0`, `input1`, and so on. Reference those
 exact names in arguments, such as `["-i", "input0", "-vf", "scale=1280:-2"]`.
 Omit the `ffmpeg` executable, source URLs, and output path.
@@ -256,8 +261,10 @@ run Node or Python; curl, coreutils, `grep`, `sed`, `awk`, `jq`, `xan`,
 layout (`memory/facts.md` plus a dated `memory/log/`). Keep one folder per
 project. Nothing is shared between accounts. Files come in with `curl` or
 `git clone` and go out with `assets publish <path>`, which copies a file to
-[media.pollinations.ai](https://media.pollinations.ai) and prints an unlisted
-URL that expires after 30 days. Every call costs the same flat rate; see the
+[media.pollinations.ai](https://media.pollinations.ai) and prints two lines: an
+unlisted URL, then `expiresAt: <ISO-8601 time>`. The link expires 30 days after
+upload; renew it with `POST /media/{id}/extend` from the dashboard's Media page
+while 15 days or less remain. Every call costs the same flat rate; see the
 catalog.
 
 #### Collective memory
@@ -293,7 +300,8 @@ API key, and image calls bill the selected model normally. Endpoint
 
 The Visuals server renders `renderChart` (Vega-Lite), `renderDiagram` (Mermaid)
 and `renderTable` to PNG files hosted on
-[media.pollinations.ai](https://media.pollinations.ai). Data must be inline:
+[media.pollinations.ai](https://media.pollinations.ai); the text part of each
+result carries the link's `expiresAt` time. Data must be inline:
 the renderer has no network access. Browser time is billed per second; see the
 catalog for the current rate. Endpoint
 `https://gen.pollinations.ai/mcp/visuals`.
