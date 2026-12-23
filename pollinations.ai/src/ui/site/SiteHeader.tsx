@@ -75,7 +75,7 @@ function MenuUtilities({
                 className="site-drawer-social-link"
             >
                 <GitHubIcon className="h-4 w-4 shrink-0" />
-                <span className="site-drawer-social-label">{GITHUB.label}</span>
+                <span className="site-drawer-social-label">{GITHUB.label}</span>{" "}
                 {displayedRepoStars !== null && (
                     <Chip intent="neutral" size="sm">
                         {displayedRepoStars} stars
@@ -88,17 +88,13 @@ function MenuUtilities({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={close}
-                aria-label={
-                    discordOnline === null
-                        ? "Discord"
-                        : `Discord: ${discordOnline.toLocaleString()} users online now`
-                }
+                aria-label={discordDrawerLabel(discordOnline)}
                 className="site-drawer-social-link"
             >
                 <DiscordIcon className="h-4 w-4 shrink-0" />
                 <span className="site-drawer-social-label">
                     {DISCORD.label}
-                </span>
+                </span>{" "}
                 {discordOnline !== null && (
                     <SocialCount as="span" network="discord" showIcon={false}>
                         {formatCount(discordOnline)} online
@@ -126,11 +122,31 @@ function MenuUtilities({
     );
 }
 
+// The visible text of a badge is its compact count ("5.3K", "1.1K online").
+// WCAG 2.5.3 (Label in Name) asks that speech input can say what the eye
+// reads, so the accessible name repeats that compact count verbatim, outside
+// of any parentheses (assistive tech and audits ignore parentheticals when
+// they look for the visible label). The tooltip keeps the exact total.
+export function githubStarsLabel(stars: number): string {
+    return `Star us on GitHub: ${formatCount(stars)} stars`;
+}
+
+export function discordOnlineLabel(online: number): string {
+    return `Join the Discord: ${formatCount(online)} online now`;
+}
+
+export function discordDrawerLabel(online: number | null): string {
+    return online === null
+        ? "Discord"
+        : `Discord: ${formatCount(online)} online now`;
+}
+
 function GitHubStarsButton({ stars }: { stars: number | null }) {
     if (stars === null) return null;
 
     const displayedStars = formatCount(stars);
-    const label = `Star us on GitHub (${stars.toLocaleString()} stars)`;
+    const label = githubStarsLabel(stars);
+    const tooltip = `Star us on GitHub (${stars.toLocaleString()} stars)`;
 
     return (
         <SocialCount
@@ -139,7 +155,7 @@ function GitHubStarsButton({ stars }: { stars: number | null }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={label}
-            title={label}
+            title={tooltip}
         >
             <span>{displayedStars}</span>
             <StarIcon filled className="h-2.5 w-2.5" />
@@ -150,7 +166,8 @@ function GitHubStarsButton({ stars }: { stars: number | null }) {
 function DiscordLiveButton({ online }: { online: number | null }) {
     if (online === null) return null;
 
-    const label = `Join the Discord (${online.toLocaleString()} users online now)`;
+    const label = discordOnlineLabel(online);
+    const tooltip = `Join the Discord (${online.toLocaleString()} users online now)`;
 
     return (
         <SocialCount
@@ -159,7 +176,7 @@ function DiscordLiveButton({ online }: { online: number | null }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={label}
-            title={label}
+            title={tooltip}
         >
             {formatCount(online)} online
             <LiveDot />
