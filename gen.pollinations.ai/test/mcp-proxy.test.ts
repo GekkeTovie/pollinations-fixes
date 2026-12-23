@@ -17,6 +17,7 @@ import {
     MCP_USAGE_HEADERS,
     type McpServerDefinition,
 } from "@shared/registry/mcp.ts";
+import { MCP_SERVER_TOOLS } from "@shared/registry/mcp-tool-catalog.ts";
 import {
     createTestApiKey,
     createTestUser,
@@ -176,7 +177,20 @@ test("accepts a case-insensitive bearer scheme and extra whitespace", async () =
 test("lists the MCP servers exposed through Gen", async () => {
     const response = await SELF.fetch("https://gen.pollinations.ai/mcp");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
+    const catalog = (await response.json()) as {
+        data: (Record<string, unknown> & { id: string; tools: unknown })[];
+    };
+    // Tool lists are checked in detail in mcp-catalog.test.ts.
+    for (const entry of catalog.data) {
+        expect(entry.tools).toEqual(
+            MCP_SERVER_TOOLS[entry.id as keyof typeof MCP_SERVER_TOOLS],
+        );
+    }
+    const withoutTools = {
+        data: catalog.data.map(({ tools: _tools, ...entry }) => entry),
+    };
+    expect(withoutTools).toEqual({
         data: [
             {
                 id: "pollinations",
