@@ -1,6 +1,6 @@
 {
   "name": "@pollinations/cli",
-  "version": "0.1.117",
+  "version": "0.1.118",
   "description": "The Pollinations CLI — for humans, AI agents, and everything in between",
   "type": "module",
   "bin": {
@@ -61,7 +61,9 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.4.0",
+    "@ai-sdk/openai-compatible": "3.0.30",
     "@modelcontextprotocol/client": "^2.4.0",
+    "ai": "7.0.66",
     "chalk": "^5.4.1",
     "commander": "^14.0.3",
     "cross-spawn": "^7.0.6",

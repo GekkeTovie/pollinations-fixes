@@ -11,6 +11,7 @@ import {
     printSuccess,
     printTable,
 } from "../lib/output.js";
+import { run } from "./agents-run.js";
 
 type AgentBase = {
     id: string;
@@ -297,4 +298,5 @@ export const agentsCommand = new Command("agents")
     .addCommand(create)
     .addCommand(update)
     .addCommand(sync)
+    .addCommand(run)
     .addCommand(remove);
