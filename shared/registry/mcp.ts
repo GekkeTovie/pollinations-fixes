@@ -105,6 +105,7 @@ export type McpBindingName =
     | "COMPUTER_MCP"
     | "MACHINES_MCP"
     | "CALCULATORS_MCP"
+    | "PRICING_MCP"
     | "NETWORK_MCP"
     | "PACKAGES_MCP"
     | "NEWS_MCP"
@@ -435,6 +436,21 @@ export const MCP_SERVERS = [
         billing: "downstream",
         pricing: {
             description: "Research lookups are free. No additional MCP fee.",
+            rates: [],
+        },
+    },
+    {
+        id: "pricing",
+        alpha: true,
+        name: "Pricing",
+        description:
+            "Estimate what a model call costs, compare models for the same workload, and plan a Pollen budget.",
+        binding: "PRICING_MCP",
+        priceMultiplier: 1,
+        billing: "downstream",
+        pricing: {
+            description:
+                "Price arithmetic on the live model catalog. Free. Reference only, not a bill.",
             rates: [],
         },
     },
