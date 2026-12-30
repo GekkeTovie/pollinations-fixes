@@ -1,0 +1,35 @@
+name: Refresh 23901 catalog snapshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: quest/23901-mcp-catalog-tools
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Merge current main into the quest branch
+        run: |
+          git config user.name GekkeTovie
+          git config user.email GekkeTovie@users.noreply.github.com
+          git merge origin/main --no-edit -m "Merge upstream main into quest/23901-mcp-catalog-tools"
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Regenerate the catalog snapshot
+        run: node scripts/mcp-tools/generate.mjs
+      - name: Check the catalog snapshot
+        run: node scripts/mcp-tools/generate.mjs --check
+      - name: Commit and push the snapshot
+        run: |
+          git add shared/registry/mcp-tool-catalog.json
+          git commit -m "Regenerate the MCP tool catalog snapshot" || true
+          git push origin quest/23901-mcp-catalog-tools
