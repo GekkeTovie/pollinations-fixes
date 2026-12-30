@@ -78,6 +78,12 @@ Get current endpoints and pricing from the live catalog:
 curl https://gen.pollinations.ai/mcp
 ```
 
+The catalog needs no key. Every server entry includes `tools` with each tool's
+`name`, `description` and JSON Schema `inputSchema`, so you can read the tool
+contract before you have a key. The list is generated from the servers' own
+definitions with `node scripts/mcp-tools/generate.mjs`. Calling a tool on
+`/mcp/<id>` still needs a key and is billed as usual.
+
 ### Install into coding agents with the Polli CLI
 
 The [Polli CLI](https://www.npmjs.com/package/@pollinations/cli) wires the

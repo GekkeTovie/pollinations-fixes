@@ -32,6 +32,7 @@ import {
     type McpServerDefinition,
     mcpUserId,
 } from "@shared/registry/mcp.ts";
+import { MCP_SERVER_TOOLS } from "@shared/registry/mcp-tool-catalog.ts";
 import {
     priceToEventParams,
     type TinybirdEvent,
@@ -287,8 +288,15 @@ const limitMcpBody = bodyLimit({ maxSize: MCP_MAX_BODY_BYTES });
 export const mcpRoutes = new Hono<Env>()
     .use("/mcp", edgeRateLimit)
     .use("/mcp/*", edgeRateLimit)
-    .get("/mcp", (c) =>
-        c.json({
+    // The catalog needs no key, so each entry also carries its server's tools
+    // (name, description, inputSchema). They come from a build-time snapshot
+    // of the servers' own definitions (scripts/mcp-tools/generate.mjs): no
+    // binding call per request, complete coverage of every server, and the
+    // response stays cacheable. Calling a tool on /mcp/:serverId still needs a
+    // key and is billed as before.
+    .get("/mcp", (c) => {
+        c.header("Cache-Control", "public, max-age=3600");
+        return c.json({
             data: MCP_SERVERS.map((server) => ({
                 id: server.id,
                 name: server.name,
@@ -296,9 +304,10 @@ export const mcpRoutes = new Hono<Env>()
                 alpha: server.alpha,
                 url: `${getPublicOrigin(c)}/mcp/${server.id}`,
                 pricing: getMcpPricingInfo(server),
+                tools: MCP_SERVER_TOOLS[server.id],
             })),
-        }),
-    )
+        });
+    })
     .use("/mcp/:serverId", auth())
     // The cap must cover every method that can carry a body, not only POST:
     // the proxy handler below forwards request.body for PUT/PATCH/DELETE too

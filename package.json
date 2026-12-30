@@ -15,6 +15,8 @@
     "install:all": "npm install && npm install --prefix packages/sdk && npm install --prefix packages/mcp",
     "install:services": "npm install",
     "install:packages": "npm install --prefix packages/sdk && npm install --prefix packages/mcp",
+    "mcp-tools:generate": "node scripts/mcp-tools/generate.mjs",
+    "mcp-tools:check": "node scripts/mcp-tools/generate.mjs --check",
     "build:sdk": "npm run build --prefix packages/sdk",
     "deploy:isolated-staging": "node operations/infrastructure/deployment/deploy-isolated-staging.mjs",
     "check:isolated-staging": "node operations/infrastructure/deployment/check-isolated-staging.mjs",
