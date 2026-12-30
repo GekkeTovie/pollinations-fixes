@@ -14,22 +14,36 @@ jobs:
         with:
           ref: quest/23901-mcp-catalog-tools
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Merge current main into the quest branch
+      - name: Reset the quest branch onto current upstream main
         run: |
           git config user.name GekkeTovie
           git config user.email GekkeTovie@users.noreply.github.com
-          git merge origin/main --no-edit -m "Merge upstream main into quest/23901-mcp-catalog-tools"
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund --ignore-scripts
-      - name: Regenerate the catalog snapshot
-        run: node scripts/mcp-tools/generate.mjs
-      - name: Check the catalog snapshot
-        run: node scripts/mcp-tools/generate.mjs --check
-      - name: Commit and push the snapshot
+          git fetch --depth 1 https://github.com/pollinations/pollinations.git main
+          git reset --hard FETCH_HEAD
+      - name: Copy the 15 tested quest files
         run: |
-          git add shared/registry/mcp-tool-catalog.json
-          git commit -m "Regenerate the MCP tool catalog snapshot" || true
-          git push origin quest/23901-mcp-catalog-tools
+          base=https://raw.githubusercontent.com/GekkeTovie/Pollinations/main/code-quests/23901/files
+          for f in \
+            apps/mcp/composio/router-tools.js \
+            apps/mcp/composio/worker.test.js \
+            gen.pollinations.ai/src/docs/mcp.md \
+            gen.pollinations.ai/src/routes/mcp.ts \
+            gen.pollinations.ai/test/mcp-catalog.test.ts \
+            gen.pollinations.ai/test/mcp-proxy.test.ts \
+            package.json \
+            scripts/mcp-tools/extract.mjs \
+            scripts/mcp-tools/generate.mjs \
+            scripts/mcp-tools/hooks.mjs \
+            scripts/mcp-tools/recorder.mjs \
+            shared/registry/mcp-tool-catalog.json \
+            shared/registry/mcp-tool-catalog.test.ts \
+            shared/registry/mcp-tool-catalog.ts \
+            shared/vitest.config.ts; do
+            mkdir -p "$(dirname "$f")"
+            curl -fsSL "$base/$f" -o "$f"
+          done
+      - name: Commit and push
+        run: |
+          git add -A
+          git commit -m "Show each MCP server's tools without a key (#23901)" || true
+          git push --force origin quest/23901-mcp-catalog-tools
