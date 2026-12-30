@@ -2,6 +2,15 @@
 
 All notable changes to `@pollinations/sdk` will be documented in this file.
 
+## [5.1.0-alpha.68] - 2026-12-30
+
+### Added
+
+- `@pollinations/sdk/agent`: types for Pollinations code agents (`AgentContext`,
+  `Agent`, `AgentMcp`, `AgentRespond`, `AgentModel`) plus
+  `AGENT_LIMITS` and `AGENT_SDK_VERSIONS`, checked against the production
+  runtime in the SDK tests. Pairs with `polli agents run` (#23902).
+
 ## [5.1.0-alpha.67] - 2026-12-30
 
 ### Added

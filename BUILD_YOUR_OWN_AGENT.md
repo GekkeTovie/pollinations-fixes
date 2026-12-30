@@ -82,6 +82,34 @@ The callback also receives `request`, `pollinations(path, init)`, `mcp.listTools
 
 `pollinations("/v1/images/generations", init)` returns base64 by default; send `response_format: "url"` to get a media URL that later steps, such as ffmpeg on `computer`, can download. The `pollinations` MCP image tool already returns a URL. Identical image and video requests return the cached result, and `seed: -1` is a fixed seed, not a random one: pass a new seed for a new result.
 
+### Types and local runner
+
+Install `@pollinations/sdk` and the AI SDK the runtime bundles (`ai`), then type `agent.ts` against the callback contract:
+
+```ts
+import type { AgentContext } from "@pollinations/sdk/agent";
+import { stepCountIs } from "ai";
+
+export default async function agent({ model, respond, mcp }: AgentContext) {
+    return respond({
+        model: model("openai/gpt-5.4-nano"),
+        instructions: "Answer briefly, using tools when needed.",
+        tools: await mcp.tools("pollinations"),
+        stopWhen: stepCountIs(5),
+    });
+}
+```
+
+`AgentContext` covers `request`, `model`, `respond`, `mcp`, `mcp.tools`, `mcp.listTools` and `pollinations`; `AGENT_LIMITS` exports the production numbers (sixteen `mcp.tools` calls, eight steps by default, sixty-four outgoing requests). Import types only from `@pollinations/sdk/agent`: the deploy bundler resolves runtime imports for `ai` and `@ai-sdk/openai-compatible` only.
+
+Test the same file locally against the real API with your own key before you deploy:
+
+```bash
+npx @pollinations/cli agents run ./agent.ts "What is the Pollinations model catalog?"
+```
+
+The runner strips TypeScript, resolves imports from `ai` and `@ai-sdk/openai-compatible` only (the agent stays one self-contained file), sends requests to the Pollinations origin with your key, and enforces the same limits as production. `--stream` asks for an SSE reply, and `polli --json agents run ...` prints the response object and counters.
+
 Example `code-agent.json`:
 
 ```json
