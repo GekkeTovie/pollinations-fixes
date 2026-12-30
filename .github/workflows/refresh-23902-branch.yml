@@ -1,0 +1,51 @@
+name: Refresh 23902 rebased branch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: quest/23902-agent-types-runner
+          fetch-depth: 0
+      - name: Reset the quest branch onto current upstream main
+        run: |
+          git config user.name GekkeTovie
+          git config user.email GekkeTovie@users.noreply.github.com
+          git fetch --depth 1 https://github.com/pollinations/pollinations.git main
+          git reset --hard FETCH_HEAD
+      - name: Copy the 17 rebased quest files
+        run: |
+          base=https://raw.githubusercontent.com/GekkeTovie/Pollinations/main/code-quests/23902/files
+          for f in \
+            BUILD_YOUR_OWN_AGENT.md \
+            package-lock.json \
+            packages/polli-cli/README.md \
+            packages/polli-cli/SKILL.md \
+            packages/polli-cli/package-lock.json \
+            packages/polli-cli/package.json \
+            packages/polli-cli/src/commands/agents-run.ts \
+            packages/polli-cli/src/commands/agents.ts \
+            packages/polli-cli/src/lib/agent-local.test.ts \
+            packages/polli-cli/src/lib/agent-local.ts \
+            packages/sdk/CHANGELOG.md \
+            packages/sdk/README.md \
+            packages/sdk/examples/agent.ts \
+            packages/sdk/package.json \
+            packages/sdk/src/agent.test.ts \
+            packages/sdk/src/agent.ts \
+            packages/sdk/tsup.config.ts; do
+            mkdir -p "$(dirname "$f")"
+            curl -fsSL "$base/$f" -o "$f"
+          done
+      - name: Commit and push
+        run: |
+          git add -A
+          git commit -m "Add SDK agent types and a local code-agent runner (#23902)" || true
+          git push --force origin quest/23902-agent-types-runner
