@@ -12,14 +12,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: quest/23902-agent-types-runner
+          ref: quest/23902-types-local-runner
           fetch-depth: 0
       - name: Reset the quest branch onto current upstream main
         run: |
           git config user.name GekkeTovie
           git config user.email GekkeTovie@users.noreply.github.com
+          echo "ORIG=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           git fetch --depth 1 https://github.com/pollinations/pollinations.git main
           git reset --hard FETCH_HEAD
+      - name: Restore the workflow files of the branch itself
+        run: git checkout "$ORIG" -- .github/workflows
       - name: Copy the 17 rebased quest files
         run: |
           base=https://raw.githubusercontent.com/GekkeTovie/Pollinations/main/code-quests/23902/files
@@ -48,4 +51,5 @@ jobs:
         run: |
           git add -A
           git commit -m "Add SDK agent types and a local code-agent runner (#23902)" || true
-          git push --force origin quest/23902-agent-types-runner
+          git diff --stat "$ORIG" HEAD -- .github/workflows
+          git push --force origin quest/23902-types-local-runner
