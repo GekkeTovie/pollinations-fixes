@@ -18,8 +18,11 @@ jobs:
         run: |
           git config user.name GekkeTovie
           git config user.email GekkeTovie@users.noreply.github.com
+          echo "ORIG=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           git fetch --depth 1 https://github.com/pollinations/pollinations.git main
           git reset --hard FETCH_HEAD
+      - name: Restore the workflow files of the branch itself
+        run: git checkout "$ORIG" -- .github/workflows
       - name: Copy the 15 tested quest files
         run: |
           base=https://raw.githubusercontent.com/GekkeTovie/Pollinations/main/code-quests/23901/files
@@ -46,4 +49,5 @@ jobs:
         run: |
           git add -A
           git commit -m "Show each MCP server's tools without a key (#23901)" || true
+          git diff --stat "$ORIG" HEAD -- .github/workflows
           git push --force origin quest/23901-mcp-catalog-tools
